@@ -18,6 +18,7 @@ export class AppShell {
     { label: 'Stock Issues', path: '/stock-issues', icon: '↑' },
     { label: 'Stock Transfers', path: '/stock-transfers', icon: '⇄' },
     { label: 'Stock Balances', path: '/stock-balances', icon: '≡' },
+    { label: 'Visualizations', path: '/visualizations', icon: '▥' },
   ];
 
   protected toggleMobileNav(): void {

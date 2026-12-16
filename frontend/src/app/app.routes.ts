@@ -52,6 +52,13 @@ export const routes: Routes = [
             (module) => module.STOCK_BALANCES_ROUTES,
           ),
       },
+      {
+        path: 'visualizations',
+        loadComponent: () =>
+          import('./features/visualizations/visualizations').then(
+            (module) => module.Visualizations,
+          ),
+      },
       { path: '**', redirectTo: 'dashboard' },
     ],
   },

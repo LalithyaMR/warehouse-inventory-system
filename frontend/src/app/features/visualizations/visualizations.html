@@ -1,0 +1,322 @@
+<section class="analytics-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ANALYTICS &amp; REPORTING</p>
+      <h1>Inventory Analytics</h1>
+      <p class="page-description">Visual insights into warehouse stock and inventory movements.</p>
+    </div>
+    <div class="heading-actions">
+      <span class="live-pill"><i></i> Live backend data</span>
+      <button class="btn btn-outline-secondary btn-sm refresh-button" type="button" (click)="refreshData()">
+        Refresh data
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="alert alert-info py-2" role="status">Loading analytics data from the server...</div>
+  }
+
+  @if (loadError()) {
+    <div class="alert alert-danger error-alert d-flex align-items-center gap-3" role="alert">
+      <span>Some analytics data could not be loaded. Check the backend connection and retry.</span>
+      <button class="btn btn-sm btn-outline-danger ms-auto" type="button" (click)="refreshData()">
+        Retry
+      </button>
+    </div>
+  }
+
+  <div class="row g-2 summary-grid">
+    @for (card of cards(); track card.label) {
+      <div class="col-6 col-lg-3">
+        <article
+          class="card summary-card h-100"
+          [class.tone-green]="card.tone === 'green'"
+          [class.tone-blue]="card.tone === 'blue'"
+          [class.tone-orange]="card.tone === 'orange'"
+          [class.tone-red]="card.tone === 'red'"
+          [class.tone-purple]="card.tone === 'purple'"
+        >
+          <div class="summary-top">
+            <span class="summary-icon" aria-hidden="true">
+              @switch (card.icon) {
+                @case ('items') {
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h5v12H4zM10 4h5v15h-5zM16 9h4v10h-4z" /></svg>
+                }
+                @case ('stock') {
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6 19V9m5 10V4m5 15v-7m4 7v-4" /></svg>
+                }
+                @case ('warehouse') {
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M3 10 12 4l9 6v10H3zM3 10h18M9 20v-6h6v6" /></svg>
+                }
+                @case ('alert') {
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 4 2.8 20h18.4L12 4Zm0 5v5m0 3h.01" /></svg>
+                }
+              }
+            </span>
+            <span class="summary-context">Live</span>
+          </div>
+          <p class="summary-label">{{ card.label }}</p>
+          @if (card.value === null) {
+            <strong class="summary-value">&mdash;</strong>
+          } @else {
+            <strong class="summary-value">{{ card.value | number: '1.0-0' }}</strong>
+          }
+          <span class="summary-detail">{{ card.detail }}</span>
+        </article>
+      </div>
+    }
+  </div>
+
+  <div class="row g-2 insight-grid">
+    @for (insight of insights(); track insight.label) {
+      <div class="col-12 col-md-6 col-xl-3">
+        <article
+          class="insight-card"
+          [class.tone-green]="insight.tone === 'green'"
+          [class.tone-blue]="insight.tone === 'blue'"
+          [class.tone-orange]="insight.tone === 'orange'"
+          [class.tone-red]="insight.tone === 'red'"
+          [class.tone-purple]="insight.tone === 'purple'"
+        >
+          <span class="insight-label">{{ insight.label }}</span>
+          <strong class="insight-value">{{ insight.value }}</strong>
+          <span class="insight-detail">{{ insight.detail }}</span>
+        </article>
+      </div>
+    }
+  </div>
+
+  <div class="row g-2 chart-grid">
+    <div class="col-12">
+      <section class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Stock Receipts vs Stock Issues</h2>
+            <p>Monthly incoming and outgoing quantities over the last 12 months</p>
+          </div>
+          <span class="chart-tag">MONTHLY</span>
+        </div>
+        <div class="metric-strip">
+          <div><span>Total receipts</span><strong class="text-green">{{ monthlyTotals().receipts | number }}</strong></div>
+          <div><span>Total issues</span><strong class="text-red">{{ monthlyTotals().issues | number }}</strong></div>
+          <div>
+            <span>Net stock movement</span>
+            <strong [class.text-red]="monthlyTotals().net < 0" [class.text-green]="monthlyTotals().net >= 0">
+              {{ signedNumber(monthlyTotals().net) }}
+            </strong>
+          </div>
+          <div><span>Positive months</span><strong>{{ monthlyTotals().positiveMonths }} / 12</strong></div>
+        </div>
+        @if (!hasMonthlyMovement() && !loading()) {
+          <p class="chart-empty" role="status">No stock receipts or issues recorded in the last 12 months.</p>
+        }
+        <div class="canvas-wrap canvas-wide" [class.canvas-hidden]="loading() || !hasMonthlyMovement()">
+          <canvas #receiptsIssuesCanvas role="img" aria-label="Grouped bar chart comparing monthly stock receipts and issues"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12">
+      <section class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Monthly Inventory Movement</h2>
+            <p>Incoming, outgoing, and net movement trends for the last 12 months</p>
+          </div>
+          <span class="chart-tag purple-tag">TREND</span>
+        </div>
+        @if (!hasMonthlyMovement() && !loading()) {
+          <p class="chart-empty" role="status">No monthly movement records to display.</p>
+        }
+        <div class="canvas-wrap canvas-wide" [class.canvas-hidden]="loading() || !hasMonthlyMovement()">
+          <canvas #monthlyMovementCanvas role="img" aria-label="Line chart of monthly receipts, issues, and net movement"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12">
+      <section class="card chart-card low-stock-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Low Stock Analysis</h2>
+            <p>Item-level stock totals across all warehouses, ranked by shortage</p>
+          </div>
+          <span class="chart-tag alert-tag">TOP 5</span>
+        </div>
+        @if (hasCriticalLowStock()) {
+          <div class="low-stock-summary">
+            <div>
+              <span>Total Low Stock Items</span>
+              <strong>{{ lowStockBalanceCount() | number }}</strong>
+            </div>
+            <div>
+              <span>Five Most Critical Items</span>
+              <strong>{{ criticalLowStockRows().length }} / 5</strong>
+            </div>
+            <div>
+              <span>Total Shortage Quantity of These Five Items</span>
+              <strong class="text-red">{{ criticalLowStockShortage() | number }} units</strong>
+            </div>
+          </div>
+          <div class="low-stock-table-wrap">
+            <h3 class="low-stock-subheading">Inventory shortage by item</h3>
+            <table class="table low-stock-table">
+              <thead>
+                <tr>
+                  <th scope="col">Item Name</th>
+                  <th scope="col">Item Code</th>
+                  <th scope="col">Total Available Stock</th>
+                  <th scope="col">Minimum Stock</th>
+                  <th scope="col">Shortage</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of criticalLowStockRows(); track row.itemId) {
+                  <tr>
+                    <td><span class="table-item-name">{{ row.itemName }}</span></td>
+                    <td>{{ row.itemCode }}</td>
+                    <td>{{ row.available | number }} {{ row.unit }}</td>
+                    <td>{{ row.minimum | number }} {{ row.unit }}</td>
+                    <td>
+                      <span class="shortage-value"
+                        >{{ row.shortage | number }} {{ row.unit }}</span
+                      >
+                    </td>
+                    <td>
+                      <span
+                        class="status-badge"
+                        [class.status-critical]="row.status === 'Critical'"
+                        [class.status-low]="row.status === 'Low'"
+                        [class.status-at-minimum]="row.status === 'At Minimum'"
+                        [class.status-in-stock]="row.status === 'In Stock'"
+                      >
+                        {{ row.status }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="low-stock-chart-section">
+            <h3 class="low-stock-subheading">Available Stock vs Minimum Stock by Item</h3>
+            <div
+              #lowStockWrap
+              class="canvas-wrap low-stock-canvas"
+              [style.height.px]="lowStockChartHeight()"
+            >
+              <canvas
+                #lowStockCanvas
+                role="img"
+                aria-label="Horizontal bar chart comparing total available stock with minimum stock once per item"
+              ></canvas>
+              <div #lowStockTooltip class="rich-tooltip low-stock-tooltip" role="tooltip"></div>
+            </div>
+          </div>
+        } @else if (!loading()) {
+          <div class="empty-state" role="status">
+            <span class="empty-icon" aria-hidden="true">✓</span>
+            <div>
+              <strong>No item balances are available for stock analysis</strong>
+              <p>Inventory balances will appear here once they are available.</p>
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+
+    <div class="col-12">
+      <section class="card chart-card histogram-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Stock Shortage Distribution</h2>
+            <p>Number of inventory items grouped by shortage quantity</p>
+          </div>
+          <span class="chart-tag">FREQUENCY</span>
+        </div>
+        @if (hasShortageHistogram()) {
+          <div class="canvas-wrap histogram-canvas">
+            <canvas #shortageHistogramCanvas role="img" aria-label="Bar chart showing the number of inventory items in each equal-width stock shortage range"></canvas>
+          </div>
+          <p class="chart-note">Equal-width bins calculated from all item-warehouse balances with a positive shortage.</p>
+        } @else if (!loading()) {
+          <div class="empty-state" role="status">
+            <span class="empty-icon" aria-hidden="true">✓</span>
+            <div>
+              <strong>No shortages to plot</strong>
+              <p>All inventory balances are at or above their minimum stock level.</p>
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+
+    <div class="col-12">
+      <section class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Inventory by Warehouse</h2>
+            <p>Stock quantities by warehouse, stacked by item category</p>
+          </div>
+          <span class="chart-tag">STACKED</span>
+        </div>
+        @if (!hasWarehouseStack() && !loading()) {
+          <p class="chart-empty" role="status">No warehouse stock balances to display.</p>
+        }
+        <div
+          #warehouseStackWrap
+          class="canvas-wrap canvas-wide"
+          [class.canvas-hidden]="loading() || !hasWarehouseStack()"
+        >
+          <canvas #warehouseStackCanvas role="img" aria-label="Stacked bar chart of stock quantities by warehouse and category"></canvas>
+          <div #warehouseStackTooltip class="rich-tooltip" role="tooltip"></div>
+        </div>
+        <p class="chart-note">Each bar shows the warehouse total; hover for the category breakdown.</p>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      <section class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Available Stock by Item</h2>
+            <p>Highest available quantities across the catalog</p>
+          </div>
+          <span class="chart-tag">UNITS</span>
+        </div>
+        @if (!hasAvailableStock() && !loading()) {
+          <p class="chart-empty" role="status">No available stock balances to display.</p>
+        }
+        <div class="canvas-wrap" [class.canvas-hidden]="loading() || !hasAvailableStock()">
+          <canvas #availableStockCanvas role="img" aria-label="Vertical bar chart of available stock by item"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-5">
+      <section class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Stock Distribution by Warehouse</h2>
+            <p>Share of total stock held at each location</p>
+          </div>
+          <span class="chart-tag">SHARE</span>
+        </div>
+        @if (!hasWarehouseStock() && !loading()) {
+          <p class="chart-empty" role="status">No warehouse stock balances to display.</p>
+        }
+        <div class="doughnut-wrap" [class.canvas-hidden]="loading() || !hasWarehouseStock()">
+          <div class="canvas-wrap doughnut-canvas">
+            <canvas #warehouseDistributionCanvas role="img" aria-label="Doughnut chart of stock distribution by warehouse"></canvas>
+          </div>
+          <div class="doughnut-center" aria-hidden="true">
+            <strong>{{ (cards()[1].value ?? 0) | number }}</strong>
+            <span>total units</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
